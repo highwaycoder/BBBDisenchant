@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Money amounts in the tooltip use the game's gold/silver/copper coin icons instead of
+  g/s/c letters.
+
 ## 0.5.0
 - Stack-aware: hovering a stack prices the whole stack (vendor, auction, disenchant) and the
   20%/10s recommendation threshold is applied to the stack totals, so a stack can say

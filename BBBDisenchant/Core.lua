@@ -21,13 +21,19 @@ local function Price(item)
   if ok and type(copper) == "number" and copper > 0 then return copper end
 end
 
+-- The game's coin icons, sized to the font (0:0) with a 2px gap after the number.
+local GOLD   = [[|TInterface\MoneyFrame\UI-GoldIcon:0:0:2:0|t]]
+local SILVER = [[|TInterface\MoneyFrame\UI-SilverIcon:0:0:2:0|t]]
+local COPPER = [[|TInterface\MoneyFrame\UI-CopperIcon:0:0:2:0|t]]
+
+-- e.g. 12[g] 40[s], 18[s] 75[c], 9[c]: copper is dropped once there's gold.
 local function Money(c)
   local sign = c < 0 and "-" or ""
   c = math.floor(math.abs(c) + 0.5)
   local g, s, cu = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
-  if g > 0 then return ("%s%dg %ds"):format(sign, g, s) end
-  if s > 0 then return ("%s%ds %dc"):format(sign, s, cu) end
-  return ("%s%dc"):format(sign, cu)
+  if g > 0 then return sign .. g .. GOLD .. " " .. s .. SILVER end
+  if s > 0 then return sign .. s .. SILVER .. " " .. cu .. COPPER end
+  return sign .. cu .. COPPER
 end
 
 local function ItemId(link) return tonumber(link:match("item:(%d+)")) end

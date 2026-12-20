@@ -1,4 +1,4 @@
-# BBB Disenchant Tooltip (v0.5.0)
+# BBB Disenchant Tooltip (v0.5.1)
 
 Tells you what to do with a drop: vendor it, auction it, or disenchant it. Adds up to three lines
 to item tooltips, priced live from BootyBayBroker data. Tooltip only: no scanning, posting,
@@ -16,6 +16,9 @@ Hovering a stack (here 5 Pristine Scales) prices the whole stack:
 Vendor: 18s 75c · Auction: ~4g 22s after cut (stack of 5, 11s 25c deposit at risk)
 Best: Auction the stack (~4g 22s after cut)
 ```
+
+In game, amounts use the gold/silver/copper coin icons; the examples above write them as
+g/s/c. Below 1 gold the copper is shown (`18s 75c`); from 1 gold up copper is dropped.
 
 Requires BootyBayBroker (+ BootyBayBroker Data) on WoW Forever.
 
