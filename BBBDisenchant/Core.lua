@@ -3,7 +3,8 @@ BBBDisenchantDB = BBBDisenchantDB or {}
 
 local AH_CUT = 0.95   -- 5% auction house cut (BBB's CRAFT_AH_CUT_BPS = 500)
 -- AH deposit per listing: 60% of vendor price x stack size for a 24h listing on a faction AH
--- (Classic/Forever rates: 2h 5%, 8h 20%, 24h 60%; Forever's minimum is 1 copper). An estimate.
+-- (Classic/Forever rates: 2h 5%, 8h 20%, 24h 60%; Forever's minimum is 1 copper). An estimate,
+-- shown for stacks as money at risk only; it is refunded on sale, so it's never in the maths.
 local DEPOSIT_24H = 0.60
 
 local function api()
@@ -151,24 +152,19 @@ local function AddLines(tip)
     local _, _, quality, _, _, _, _, _, _, _, sell = ItemInfo(link)
     local unit = type(sell) == "number" and sell > 0 and sell or nil
     local vendor = unit and unit * count
-    local auction, deposit = nil, nil
-    if own then
-      auction = own * count * AH_CUT
-      if unit then   -- one listing of the whole stack, 24h
-        deposit = math.max(1, math.floor(unit * count * DEPOSIT_24H))
-        auction = auction - deposit
-      end
-    end
+    local auction = own and own * count * AH_CUT or nil   -- net of the 5% cut only
 
-    local vals, stack = {}, count > 1 and (" (stack of %d)"):format(count) or ""
+    local vals = {}
     if vendor then vals[#vals + 1] = "Vendor: " .. Money(vendor) end
     if not bound then
       if not auction then
         vals[#vals + 1] = "Auction: no price data"
-      elseif not deposit then
-        vals[#vals + 1] = ("Auction: ~%s after cut, deposit unknown%s"):format(Money(auction), stack)
       elseif count > 1 then
-        vals[#vals + 1] = ("Auction: ~%s after cut+deposit%s"):format(Money(auction), stack)
+        -- Deposit for one 24h listing of the stack: refunded on sale, so it's shown as money
+        -- at risk and never subtracted. Singles keep the v0.4.0 wording.
+        local risk = unit and (Money(math.max(1, math.floor(unit * count * DEPOSIT_24H))) .. " deposit at risk")
+                     or "deposit unknown"
+        vals[#vals + 1] = ("Auction: ~%s after cut (stack of %d, %s)"):format(Money(auction), count, risk)
       else
         vals[#vals + 1] = "Auction: ~" .. Money(auction)
       end
@@ -181,7 +177,7 @@ local function AddLines(tip)
     if action == "Disenchant" then
       tip:AddLine(("Best: Disenchant%s (~%s expected)"):format(what, Money(value)), 1, 0.82, 0)
     elseif action == "Auction" then
-      tip:AddLine(("Best: Auction%s (~%s after %s)"):format(what, Money(value), deposit and "cut+deposit" or "cut"), 1, 0.82, 0)
+      tip:AddLine(("Best: Auction%s (~%s after cut)"):format(what, Money(value)), 1, 0.82, 0)
     elseif action == "Vendor" then
       tip:AddLine(("Best: Vendor%s (%s)"):format(what, Money(value)), 1, 0.82, 0)
     end

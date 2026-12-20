@@ -2,10 +2,11 @@
 
 ## 0.5.0
 - Stack-aware: hovering a stack prices the whole stack (vendor, auction, disenchant) and the
-  recommendation compares stack totals, e.g. `Best: Auction the stack (~4g 11s)`.
-- Auction value now subtracts the AH deposit for one 24h listing (60% of vendor price × stack,
-  an estimate). A cheap single item can now say Vendor while its stack says Auction.
-- Items with no vendor price: auction shows `deposit unknown` and uses the cut only.
+  20%/10s recommendation threshold is applied to the stack totals, so a stack can say
+  `Best: Auction the stack (~4g 22s after cut)` where a single of the same item says Vendor.
+- Stacks also show the AH deposit for one 24h listing as money at risk (60% of vendor price ×
+  stack, an estimate). It's refunded on sale, so it is never subtracted from the auction value.
+- Single items behave exactly as in 0.4.0.
 - Money below 1 gold now shows copper (`18s 75c`).
 
 ## 0.4.0

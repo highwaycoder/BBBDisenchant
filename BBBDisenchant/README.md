@@ -6,15 +6,15 @@ auto-vendoring or auto-disenchanting. `/bbbde` hides/shows all of its lines.
 
 ```
 Vendor: 1g 87s · Auction: ~12g 40s · Disenchant: ~4g 32s
-Best: Auction (~12g 40s after cut+deposit)
+Best: Auction (~12g 40s after cut)
 Avg yield: Large Radiant Shard x1 · ...
 ```
 
 Hovering a stack (here 5 Pristine Scales) prices the whole stack:
 
 ```
-Vendor: 18s 75c · Auction: ~4g 11s after cut+deposit (stack of 5)
-Best: Auction the stack (~4g 11s after cut+deposit)
+Vendor: 18s 75c · Auction: ~4g 22s after cut (stack of 5, 11s 25c deposit at risk)
+Best: Auction the stack (~4g 22s after cut)
 ```
 
 Requires BootyBayBroker (+ BootyBayBroker Data) on WoW Forever.
@@ -28,16 +28,14 @@ Copy the `BBBDisenchant` folder into `_forever_/Interface/AddOns/` and restart t
   stack, because that's how you'd sell it: one vendor sale, one auction listing. It uses only the
   stack you're hovering, not everything you own. If the count can't be read it assumes 1.
 - **Vendor** is the exact vendor sell price (× stack size). Not shown for items that can't be vendored.
-- **Auction** is the item's BBB price × stack size, minus the 5% AH cut, minus the **deposit**
-  for one listing. It is an *estimate* (hence `~`).
-  - Deposit is estimated as **60% of the vendor price × stack size**, which is the faction AH
-    rate for a **24h listing** (2h is 5%, 8h is 20%). Shorter listings cost less, so this is the
-    cautious case. The neutral (goblin) AH charges far more and isn't modelled.
-  - The deposit is refunded if the item sells, so counting it is conservative: it stands for
-    what you risk on a listing. It is what makes a single cheap item say Vendor while the
-    whole stack says Auction.
-  - Items with no vendor price have no deposit estimate: the line says `deposit unknown` and
-    only the cut is taken off.
+- **Auction** is the item's BBB price × stack size minus the 5% AH cut. It is an *estimate*
+  (hence `~`).
+  - For stacks the line also shows the **deposit at risk** for one listing, estimated as
+    **60% of the vendor price × stack size**: the faction AH rate for a **24h listing** (2h is
+    5%, 8h is 20%; the neutral goblin AH charges more and isn't modelled). The deposit is
+    refunded when the item sells, so it is only shown, **never subtracted** from the auction
+    value or used in the recommendation. Items with no vendor price say `deposit unknown`.
+  - Single items show no deposit, exactly as in v0.4.0.
   `Auction: no price data` means BBB has no price for this item; it is then left out of the
   comparison rather than guessed. Not shown at all for soulbound / bind-on-pickup items,
   since they can't be auctioned.
@@ -45,7 +43,9 @@ Copy the `BBBDisenchant` folder into `_forever_/Interface/AddOns/` and restart t
   A single disenchant can yield more or less. Only shown for disenchantable gear.
 - **Best** is the recommendation:
   - Auction or Disenchant is only recommended if it beats the vendor price by **at least 20%
-    and at least 10 silver**, comparing stack totals. Otherwise it says Vendor: bag space and a certain price are worth
+    and at least 10 silver**, comparing stack totals. That's the stack fix: a cheap item
+    whose single listing gains only a few silver says Vendor, while the same item as a stack
+    clears the 10 silver bar and says Auction. Otherwise it says Vendor: bag space and a certain price are worth
     a few silver.
   - Between Auction and Disenchant the higher one wins, except: if they are **within 10%** of
     each other and the item is **green (uncommon) armour/weapon**, Disenchant wins, because
