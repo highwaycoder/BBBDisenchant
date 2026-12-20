@@ -45,37 +45,105 @@ local function Bracket(link, id)
   if ok and type(row) == "table" then return row end
 end
 
+-- Global GetItemInfo is nil in Forever; C_Item.GetItemInfo is the real one. Same returns.
+local function ItemInfo(item)
+  if C_Item and C_Item.GetItemInfo then return C_Item.GetItemInfo(item) end
+  if GetItemInfo then return GetItemInfo(item) end
+end
+
+local function PricesReady()
+  local a = api()
+  if not a then return false end
+  if not a.PricesReady then return true end
+  local ok, ready = pcall(a.PricesReady)
+  return ok and ready and true or false
+end
+
+-- Bound items (or bind-on-pickup loot) can't be auctioned. The client's own strings are
+-- compared against the tooltip's text lines, so this works in any locale.
+local BOUND = {}
+for _, k in ipairs({"ITEM_SOULBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST", "ITEM_ACCOUNTBOUND",
+                    "ITEM_BNETACCOUNTBOUND", "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT"}) do
+  if type(_G[k]) == "string" then BOUND[_G[k]] = true end
+end
+local function IsBound(tip)
+  local name = tip.GetName and tip:GetName()
+  if not name or not tip.NumLines then return false end
+  for i = 2, tip:NumLines() do
+    local fs = _G[name .. "TextLeft" .. i]
+    local text = fs and fs:GetText()
+    if text and BOUND[text] then return true end
+  end
+  return false
+end
+
+-- Recommendation rule (see README): auction/disenchant must beat vendor by >= 20% AND >= 10s.
+-- Between auction and disenchant take the higher, but within 10% prefer disenchant for greens.
+local MARGIN, MIN_GAIN, TIE = 1.2, 1000, 0.1
+local function Recommend(vendor, auction, de, preferDE)
+  local function beats(v) return v and (not vendor or (v >= vendor * MARGIN and v - vendor >= MIN_GAIN)) end
+  local a, d = beats(auction) and auction, beats(de) and de
+  if a and d then
+    if preferDE and math.abs(a - d) <= TIE * math.max(a, d) then return "Disenchant", d end
+    if a > d then return "Auction", a end
+    return "Disenchant", d
+  end
+  if a then return "Auction", a end
+  if d then return "Disenchant", d end
+  if vendor and (auction or de) then return "Vendor", vendor end   -- nothing estimated: no advice
+end
+
 local function AddLines(tip)
   if BBBDisenchantDB.hidden or tip.bbbdeDone then return end
   if not tip.GetItem then return end
   local _, link = tip:GetItem()
   if not link then return end
   local id = ItemId(link)
-  local row = id and Bracket(link, id)
-  if not row then return end
+  if not id then return end
+  local row = Bracket(link, id)             -- nil unless disenchantable (and BBB is loaded)
+  local ready = PricesReady()
+  local bound = IsBound(tip)
+  local own = ready and not bound and (Price(link) or Price(id))
+  local auction = own and own * AH_CUT or nil
+  if not row and not auction then return end   -- plain vendor trash: no new lines
   tip.bbbdeDone = true
 
-  local total, priced, parts = 0, true, {}
-  for i = 3, #row, 2 do
-    local mat, qty = row[i], row[i + 1] / 1000   -- expected quantity per disenchant
-    local name = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(mat)) or (GetItemInfo and GetItemInfo(mat)) or ("item " .. mat)
-    parts[#parts + 1] = ("%s x%.2g"):format(name, qty)
-    local p = Price(mat)
-    if p then total = total + qty * p else priced = false end
+  -- Disenchant: expected material value after AH cut; nil if any material is unpriced.
+  local de, parts
+  if row then
+    local total, priced = 0, true
+    parts = {}
+    for i = 3, #row, 2 do
+      local mat, qty = row[i], row[i + 1] / 1000   -- expected quantity per disenchant
+      local name = ItemInfo(mat) or ("item " .. mat)
+      parts[#parts + 1] = ("%s x%.2g"):format(name, qty)
+      local p = Price(mat)
+      if p then total = total + qty * p else priced = false end
+    end
+    if priced then de = total * AH_CUT end
   end
 
-  if priced then
-    local net = total * AH_CUT
-    local r, g, b = 0.4, 0.8, 1
-    local own = Price(link) or Price(id)
-    if own then
-      if net > own * AH_CUT then r, g, b = 0.2, 1, 0.2 else r, g, b = 1, 0.3, 0.3 end
-    end
-    tip:AddLine(("Disenchant: ~%s (expected, after AH cut)"):format(Money(net)), r, g, b)
-  else
+  if not ready then   -- BBB prices not loaded yet: v0.3 behaviour, disenchant line only
     tip:AddLine("Disenchant: no BBB price data yet", 0.6, 0.6, 0.6)
+  else
+    local _, _, quality, _, _, _, _, _, _, _, sell = ItemInfo(link)
+    local vendor = type(sell) == "number" and sell > 0 and sell or nil
+    local vals = {}
+    if vendor then vals[#vals + 1] = "Vendor: " .. Money(vendor) end
+    if not bound then vals[#vals + 1] = auction and ("Auction: ~" .. Money(auction)) or "Auction: no price data" end
+    if row then vals[#vals + 1] = de and ("Disenchant: ~" .. Money(de)) or "Disenchant: no price data" end
+    tip:AddLine(table.concat(vals, " · "), 0.4, 0.8, 1, true)
+
+    local action, value = Recommend(vendor, auction, de, row and quality == 2)
+    if action == "Disenchant" then
+      tip:AddLine(("Best: Disenchant (~%s expected)"):format(Money(value)), 1, 0.82, 0)
+    elseif action == "Auction" then
+      tip:AddLine(("Best: Auction (~%s after cut)"):format(Money(value)), 1, 0.82, 0)
+    elseif action == "Vendor" then
+      tip:AddLine(("Best: Vendor (%s)"):format(Money(value)), 1, 0.82, 0)
+    end
   end
-  tip:AddLine("Avg yield: " .. table.concat(parts, " · "), 0.7, 0.7, 0.7, true)
+  if parts then tip:AddLine("Avg yield: " .. table.concat(parts, " · "), 0.7, 0.7, 0.7, true) end
   tip:Show()
 end
 
@@ -106,5 +174,5 @@ end)
 SLASH_BBBDE1 = "/bbbde"
 SlashCmdList.BBBDE = function()
   BBBDisenchantDB.hidden = not BBBDisenchantDB.hidden
-  print("BBB Disenchant line: " .. (BBBDisenchantDB.hidden and "hidden" or "shown"))
+  print("BBB Disenchant lines: " .. (BBBDisenchantDB.hidden and "hidden" or "shown"))
 end

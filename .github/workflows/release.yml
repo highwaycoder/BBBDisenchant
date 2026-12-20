@@ -1,0 +1,52 @@
+# Push a tag like v0.4.0 (must match ## Version in the TOC) to build the zip,
+# upload it to CurseForge and attach it to a GitHub release.
+#
+# Setup (repo Settings -> Secrets and variables -> Actions):
+#   secret   CF_API_TOKEN         CurseForge API token
+#   variable CF_PROJECT_ID        CurseForge project id
+#   variable CF_GAME_VERSION_IDS  optional, comma-separated game version ids
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:   # manual run: builds the zip as an artifact, uploads nothing
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build zip
+        if: github.ref_type != 'tag'
+        run: python scripts/release.py
+
+      - name: Build and upload to CurseForge
+        if: github.ref_type == 'tag'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_GAME_VERSION_IDS: ${{ vars.CF_GAME_VERSION_IDS }}
+        run: python scripts/release.py --upload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addon-zip
+          path: dist/*.zip
+
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python -c "import sys; sys.path.insert(0, 'scripts'); import release; print(release.changelog('$version'))" > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --title "BBBDisenchant $version" --notes-file notes.md
