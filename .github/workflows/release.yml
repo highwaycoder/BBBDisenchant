@@ -3,7 +3,7 @@
 #
 # Setup (repo Settings -> Secrets and variables -> Actions):
 #   secret   CF_API_TOKEN         CurseForge API token
-#   variable CF_PROJECT_ID        CurseForge project id
+#   CF_PROJECT_ID                 CurseForge project id (secret or variable)
 #   variable CF_GAME_VERSION_IDS  optional, comma-separated game version ids
 name: Release
 
@@ -33,7 +33,7 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_PROJECT_ID: ${{ secrets.CF_PROJECT_ID || vars.CF_PROJECT_ID }}
           CF_GAME_VERSION_IDS: ${{ vars.CF_GAME_VERSION_IDS }}
         run: python scripts/release.py --upload
 
