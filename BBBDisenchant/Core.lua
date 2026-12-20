@@ -163,33 +163,37 @@ local function AddLines(tip)
     local vendor = unit and unit * count
     local auction = own and own * count * AH_CUT or nil   -- net of the 5% cut only
 
-    local vals = {}
-    if vendor then vals[#vals + 1] = "Vendor: " .. Money(vendor) end
+    -- One row per value, label left and amount right like the game's own "Sell Price".
+    -- Which rows appear depends only on the item, never on Shift, so pressing Shift changes
+    -- numbers in place instead of reshuffling the tooltip.
+    local L, V, G = {0.4, 0.8, 1}, {1, 1, 1}, {0.6, 0.6, 0.6}
+    local function Row(label, amount, lc, vc)
+      lc, vc = lc or L, vc or V
+      tip:AddDoubleLine(label, amount, lc[1], lc[2], lc[3], vc[1], vc[2], vc[3])
+    end
+
+    if stack > 1 then
+      if count > 1 then Row(("Stack of %d"):format(stack), "release Shift: per item", G, G)
+      else Row("Per item", ("hold Shift: stack of %d"):format(stack), G, G) end
+    end
+    if vendor then Row("Vendor", Money(vendor)) end
     if not bound then
-      if not auction then
-        vals[#vals + 1] = "Auction: no price data"
-      elseif count > 1 then
-        -- Deposit for one 24h listing of the stack: refunded on sale, so it's shown as money
-        -- at risk and never subtracted. Singles keep the v0.4.0 wording.
-        local risk = unit and (Money(math.max(1, math.floor(unit * count * DEPOSIT_24H))) .. " deposit at risk")
-                     or "deposit unknown"
-        vals[#vals + 1] = ("Auction: ~%s after cut (stack of %d, %s)"):format(Money(auction), count, risk)
-      else
-        vals[#vals + 1] = "Auction: ~" .. Money(auction)
+      if auction then Row("Auction (after 5% cut)", "~" .. Money(auction))
+      else Row("Auction", "no price data", L, G) end
+      -- Deposit for one 24h listing: refunded on sale, so shown as money at risk and never
+      -- subtracted. Stacks only (in both Shift states, so the row doesn't come and go).
+      if stack > 1 and auction then
+        Row("  deposit at risk (24h)", unit and Money(math.max(1, math.floor(unit * count * DEPOSIT_24H))) or "unknown", G, G)
       end
     end
-    if row then vals[#vals + 1] = de and ("Disenchant: ~" .. Money(de)) or "Disenchant: no price data" end
-    if stack > 1 and count == 1 then vals[#vals + 1] = ("|cff808080Shift: stack of %d|r"):format(stack) end
-    tip:AddLine(table.concat(vals, " · "), 0.4, 0.8, 1, true)
+    if row then
+      if de then Row("Disenchant (expected)", "~" .. Money(de)) else Row("Disenchant", "no price data", L, G) end
+    end
 
     local action, value = Recommend(vendor, auction, de, row and quality == 2)
-    local what = count > 1 and " the stack" or ""
-    if action == "Disenchant" then
-      tip:AddLine(("Best: Disenchant%s (~%s expected)"):format(what, Money(value)), 1, 0.82, 0)
-    elseif action == "Auction" then
-      tip:AddLine(("Best: Auction%s (~%s after cut)"):format(what, Money(value)), 1, 0.82, 0)
-    elseif action == "Vendor" then
-      tip:AddLine(("Best: Vendor%s (%s)"):format(what, Money(value)), 1, 0.82, 0)
+    if action then
+      local gold = {1, 0.82, 0}
+      Row("Best: " .. action, (action == "Vendor" and "" or "~") .. Money(value), gold, gold)
     end
   end
   if parts then tip:AddLine("Avg yield: " .. table.concat(parts, " · "), 0.7, 0.7, 0.7, true) end

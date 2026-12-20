@@ -3,10 +3,13 @@
 ## 0.5.1
 - Money amounts in the tooltip use the game's gold/silver/copper coin icons instead of
   g/s/c letters.
+- New layout: one row per value, label left and amount right (like the game's "Sell Price"),
+  instead of one long dot-separated line. The recommendation is its own `Best:` row.
 - Stack pricing now follows the usual Shift convention (default UI, Auctionator): values are
-  per item by default, and holding Shift over a stack shows the whole-stack totals, deposit at
-  risk and recommendation. Stacks show a `Shift: stack of N` hint. The tooltip updates live as
-  Shift is pressed or released.
+  per item by default, and holding Shift over a stack shows the whole-stack totals. Stacks get
+  a grey `Per item` / `Stack of N` header and a `deposit at risk (24h)` row (for one item, or the
+  whole stack with Shift). The tooltip updates live as Shift is pressed or released, and the
+  rows stay in place: only the numbers change.
 - BBB price updates now rebuild an open tooltip's lines instead of only re-showing it.
 
 ## 0.5.0
