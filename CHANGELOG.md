@@ -3,6 +3,11 @@
 ## 0.5.1
 - Money amounts in the tooltip use the game's gold/silver/copper coin icons instead of
   g/s/c letters.
+- Stack pricing now follows the usual Shift convention (default UI, Auctionator): values are
+  per item by default, and holding Shift over a stack shows the whole-stack totals, deposit at
+  risk and recommendation. Stacks show a `Shift: stack of N` hint. The tooltip updates live as
+  Shift is pressed or released.
+- BBB price updates now rebuild an open tooltip's lines instead of only re-showing it.
 
 ## 0.5.0
 - Stack-aware: hovering a stack prices the whole stack (vendor, auction, disenchant) and the

@@ -134,7 +134,10 @@ local function AddLines(tip)
   local own = ready and not bound and (Price(link) or Price(id))   -- per item
   if not row and not own then return end   -- plain vendor trash: no new lines
   tip.bbbdeDone = true
-  local count = StackCount(tip)
+  -- Per item by default; holding Shift prices the whole hovered stack (as the default UI and
+  -- Auctionator do).
+  local stack = StackCount(tip)
+  local count = (IsShiftKeyDown and IsShiftKeyDown()) and stack or 1
 
   -- Disenchant: expected material value after AH cut; nil if any material is unpriced.
   local de, parts
@@ -154,7 +157,7 @@ local function AddLines(tip)
   if not ready then   -- BBB prices not loaded yet: v0.3 behaviour, disenchant line only
     tip:AddLine("Disenchant: no BBB price data yet", 0.6, 0.6, 0.6)
   else
-    -- All values are for the whole hovered stack, as the player would actually sell it.
+    -- Values are for `count` items: 1, or the whole hovered stack while Shift is held.
     local _, _, quality, _, _, _, _, _, _, _, sell = ItemInfo(link)
     local unit = type(sell) == "number" and sell > 0 and sell or nil
     local vendor = unit and unit * count
@@ -176,6 +179,7 @@ local function AddLines(tip)
       end
     end
     if row then vals[#vals + 1] = de and ("Disenchant: ~" .. Money(de)) or "Disenchant: no price data" end
+    if stack > 1 and count == 1 then vals[#vals + 1] = ("|cff808080Shift: stack of %d|r"):format(stack) end
     tip:AddLine(table.concat(vals, " · "), 0.4, 0.8, 1, true)
 
     local action, value = Recommend(vendor, auction, de, row and quality == 2)
@@ -203,17 +207,29 @@ if TooltipDataProcessor and Enum and Enum.TooltipDataType then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddLines)
 end
 
--- Prices are read at hover time, so nothing is cached; re-show the tooltip on updates.
+-- Rebuild the item tooltip that's showing, so our lines are recomputed (prices, Shift state).
+-- RefreshData where the client has it; otherwise re-run the hovered frame's OnEnter.
+local function Refresh()
+  local tip = GameTooltip
+  if not (tip and tip:IsShown() and tip.GetItem and tip:GetItem()) then return end
+  tip.bbbdeDone = nil
+  if tip.RefreshData then pcall(tip.RefreshData, tip) return end
+  local owner = tip:GetOwner()
+  local onEnter = owner and owner.GetScript and owner:GetScript("OnEnter")
+  if onEnter and owner:IsMouseOver() then pcall(onEnter, owner) end
+end
+
+-- Prices are read at hover time, so nothing is cached; refresh on price updates and Shift.
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
-f:SetScript("OnEvent", function()
-  local a = api()
-  if a and a.RegisterForPriceUpdate then
-    a.RegisterForPriceUpdate(ADDON, function()
-      local tip = GameTooltip
-      if tip and tip:IsShown() and tip.GetItem and tip:GetItem() then tip.bbbdeDone = nil; tip:Show() end
-    end)
+f:RegisterEvent("MODIFIER_STATE_CHANGED")
+f:SetScript("OnEvent", function(_, event, key)
+  if event == "MODIFIER_STATE_CHANGED" then
+    if key == "LSHIFT" or key == "RSHIFT" then Refresh() end
+    return
   end
+  local a = api()
+  if a and a.RegisterForPriceUpdate then a.RegisterForPriceUpdate(ADDON, Refresh) end
 end)
 
 SLASH_BBBDE1 = "/bbbde"
