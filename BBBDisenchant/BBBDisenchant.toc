@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: BBB Disenchant Tooltip
+## Notes: Adds expected disenchant value (priced from BootyBayBroker data) to item tooltips.
+## Version: 0.3.1
+## OptionalDeps: BootyBayBroker
+## SavedVariables: BBBDisenchantDB
+
+Core.lua
