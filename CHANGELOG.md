@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1
+## 0.6.0
 - Money amounts in the tooltip use the game's gold/silver/copper coin icons instead of
   g/s/c letters.
 - New layout: one row per value, label left and amount right (like the game's "Sell Price"),

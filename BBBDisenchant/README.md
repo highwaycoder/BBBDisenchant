@@ -1,4 +1,4 @@
-# BBB Disenchant Tooltip (v0.5.1)
+# BBB Disenchant Tooltip (v0.6.0)
 
 Tells you what to do with a drop: vendor it, auction it, or disenchant it. Adds a few rows to
 item tooltips, priced live from BootyBayBroker data. Tooltip only: no scanning, posting,

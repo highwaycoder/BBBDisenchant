@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BBB Disenchant Tooltip
 ## Notes: Vendor vs auction vs disenchant value (priced from BootyBayBroker data) and a recommended action on item tooltips.
-## Version: 0.5.1
+## Version: 0.6.0
 ## OptionalDeps: BootyBayBroker
 ## SavedVariables: BBBDisenchantDB
 
