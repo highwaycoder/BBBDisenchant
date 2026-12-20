@@ -1,4 +1,4 @@
-# BBB Disenchant Tooltip (v0.4.0)
+# BBB Disenchant Tooltip (v0.5.0)
 
 Tells you what to do with a drop: vendor it, auction it, or disenchant it. Adds up to three lines
 to item tooltips, priced live from BootyBayBroker data. Tooltip only: no scanning, posting,
@@ -6,8 +6,15 @@ auto-vendoring or auto-disenchanting. `/bbbde` hides/shows all of its lines.
 
 ```
 Vendor: 1g 87s · Auction: ~12g 40s · Disenchant: ~4g 32s
-Best: Auction (~12g 40s after cut)
+Best: Auction (~12g 40s after cut+deposit)
 Avg yield: Large Radiant Shard x1 · ...
+```
+
+Hovering a stack (here 5 Pristine Scales) prices the whole stack:
+
+```
+Vendor: 18s 75c · Auction: ~4g 11s after cut+deposit (stack of 5)
+Best: Auction the stack (~4g 11s after cut+deposit)
 ```
 
 Requires BootyBayBroker (+ BootyBayBroker Data) on WoW Forever.
@@ -17,16 +24,28 @@ Copy the `BBBDisenchant` folder into `_forever_/Interface/AddOns/` and restart t
 (or install via the CurseForge app).
 
 ## What the lines mean
-- **Vendor** is the exact vendor sell price. Not shown for items that can't be vendored.
-- **Auction** is the item's BBB price minus the 5% AH cut. It is an *estimate* (hence `~`).
+- **Stacks:** when you hover a stack (bags, bank, mail, loot), every value is for that whole
+  stack, because that's how you'd sell it: one vendor sale, one auction listing. It uses only the
+  stack you're hovering, not everything you own. If the count can't be read it assumes 1.
+- **Vendor** is the exact vendor sell price (× stack size). Not shown for items that can't be vendored.
+- **Auction** is the item's BBB price × stack size, minus the 5% AH cut, minus the **deposit**
+  for one listing. It is an *estimate* (hence `~`).
+  - Deposit is estimated as **60% of the vendor price × stack size**, which is the faction AH
+    rate for a **24h listing** (2h is 5%, 8h is 20%). Shorter listings cost less, so this is the
+    cautious case. The neutral (goblin) AH charges far more and isn't modelled.
+  - The deposit is refunded if the item sells, so counting it is conservative: it stands for
+    what you risk on a listing. It is what makes a single cheap item say Vendor while the
+    whole stack says Auction.
+  - Items with no vendor price have no deposit estimate: the line says `deposit unknown` and
+    only the cut is taken off.
   `Auction: no price data` means BBB has no price for this item; it is then left out of the
   comparison rather than guessed. Not shown at all for soulbound / bind-on-pickup items,
   since they can't be auctioned.
-- **Disenchant** is the *expected* (average) value of the materials, also after the 5% AH cut.
+- **Disenchant** is the *expected* (average) value of the materials, also after the 5% AH cut. Not affected by stacks (gear doesn't stack).
   A single disenchant can yield more or less. Only shown for disenchantable gear.
 - **Best** is the recommendation:
   - Auction or Disenchant is only recommended if it beats the vendor price by **at least 20%
-    and at least 10 silver**. Otherwise it says Vendor: bag space and a certain price are worth
+    and at least 10 silver**, comparing stack totals. Otherwise it says Vendor: bag space and a certain price are worth
     a few silver.
   - Between Auction and Disenchant the higher one wins, except: if they are **within 10%** of
     each other and the item is **green (uncommon) armour/weapon**, Disenchant wins, because

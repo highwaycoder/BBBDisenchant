@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+- Stack-aware: hovering a stack prices the whole stack (vendor, auction, disenchant) and the
+  recommendation compares stack totals, e.g. `Best: Auction the stack (~4g 11s)`.
+- Auction value now subtracts the AH deposit for one 24h listing (60% of vendor price × stack,
+  an estimate). A cheap single item can now say Vendor while its stack says Auction.
+- Items with no vendor price: auction shows `deposit unknown` and uses the cut only.
+- Money below 1 gold now shows copper (`18s 75c`).
+
 ## 0.4.0
 - New: tooltip compares Vendor, Auction (BBB price after 5% AH cut) and expected Disenchant
   value, and recommends one (`Best: ...`). Auction/Disenchant must beat vendor by 20% and 10s;

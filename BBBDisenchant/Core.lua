@@ -2,6 +2,9 @@ local ADDON = ...
 BBBDisenchantDB = BBBDisenchantDB or {}
 
 local AH_CUT = 0.95   -- 5% auction house cut (BBB's CRAFT_AH_CUT_BPS = 500)
+-- AH deposit per listing: 60% of vendor price x stack size for a 24h listing on a faction AH
+-- (Classic/Forever rates: 2h 5%, 8h 20%, 24h 60%; Forever's minimum is 1 copper). An estimate.
+local DEPOSIT_24H = 0.60
 
 local function api()
   local a = _G.BootyBayBrokerAPI
@@ -18,11 +21,12 @@ local function Price(item)
 end
 
 local function Money(c)
-  c = math.floor(c + 0.5)
-  local g, s = math.floor(c / 10000), math.floor(c / 100) % 100
-  if g > 0 then return ("%dg %ds"):format(g, s) end
-  if s > 0 then return ("%ds"):format(s) end
-  return ("%dc"):format(c)
+  local sign = c < 0 and "-" or ""
+  c = math.floor(math.abs(c) + 0.5)
+  local g, s, cu = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+  if g > 0 then return ("%s%dg %ds"):format(sign, g, s) end
+  if s > 0 then return ("%s%ds %dc"):format(sign, s, cu) end
+  return ("%s%dc"):format(sign, cu)
 end
 
 local function ItemId(link) return tonumber(link:match("item:(%d+)")) end
@@ -77,6 +81,23 @@ local function IsBound(tip)
   return false
 end
 
+-- Size of the hovered stack (not total owned), from the frame the tooltip is anchored to.
+-- Bag slots: ask the container API. Other item buttons (bank, mail, loot, merchant) keep the
+-- count SetItemButtonCount stored on them. Anything else: 1.
+local function StackCount(tip)
+  local owner = tip.GetOwner and tip:GetOwner()
+  if type(owner) ~= "table" then return 1 end
+  if owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
+    local ok, info = pcall(function() return C_Container.GetContainerItemInfo(owner:GetBagID(), owner:GetID()) end)
+    if ok and type(info) == "table" and type(info.stackCount) == "number" and info.stackCount >= 1 then
+      return info.stackCount
+    end
+  end
+  local n = rawget(owner, "count")
+  if type(n) == "number" and n >= 1 then return math.floor(n) end
+  return 1
+end
+
 -- Recommendation rule (see README): auction/disenchant must beat vendor by >= 20% AND >= 10s.
 -- Between auction and disenchant take the higher, but within 10% prefer disenchant for greens.
 local MARGIN, MIN_GAIN, TIE = 1.2, 1000, 0.1
@@ -103,10 +124,10 @@ local function AddLines(tip)
   local row = Bracket(link, id)             -- nil unless disenchantable (and BBB is loaded)
   local ready = PricesReady()
   local bound = IsBound(tip)
-  local own = ready and not bound and (Price(link) or Price(id))
-  local auction = own and own * AH_CUT or nil
-  if not row and not auction then return end   -- plain vendor trash: no new lines
+  local own = ready and not bound and (Price(link) or Price(id))   -- per item
+  if not row and not own then return end   -- plain vendor trash: no new lines
   tip.bbbdeDone = true
+  local count = StackCount(tip)
 
   -- Disenchant: expected material value after AH cut; nil if any material is unpriced.
   local de, parts
@@ -120,27 +141,49 @@ local function AddLines(tip)
       local p = Price(mat)
       if p then total = total + qty * p else priced = false end
     end
-    if priced then de = total * AH_CUT end
+    if priced then de = total * AH_CUT * count end   -- gear doesn't stack; if it does, multiply
   end
 
   if not ready then   -- BBB prices not loaded yet: v0.3 behaviour, disenchant line only
     tip:AddLine("Disenchant: no BBB price data yet", 0.6, 0.6, 0.6)
   else
+    -- All values are for the whole hovered stack, as the player would actually sell it.
     local _, _, quality, _, _, _, _, _, _, _, sell = ItemInfo(link)
-    local vendor = type(sell) == "number" and sell > 0 and sell or nil
-    local vals = {}
+    local unit = type(sell) == "number" and sell > 0 and sell or nil
+    local vendor = unit and unit * count
+    local auction, deposit = nil, nil
+    if own then
+      auction = own * count * AH_CUT
+      if unit then   -- one listing of the whole stack, 24h
+        deposit = math.max(1, math.floor(unit * count * DEPOSIT_24H))
+        auction = auction - deposit
+      end
+    end
+
+    local vals, stack = {}, count > 1 and (" (stack of %d)"):format(count) or ""
     if vendor then vals[#vals + 1] = "Vendor: " .. Money(vendor) end
-    if not bound then vals[#vals + 1] = auction and ("Auction: ~" .. Money(auction)) or "Auction: no price data" end
+    if not bound then
+      if not auction then
+        vals[#vals + 1] = "Auction: no price data"
+      elseif not deposit then
+        vals[#vals + 1] = ("Auction: ~%s after cut, deposit unknown%s"):format(Money(auction), stack)
+      elseif count > 1 then
+        vals[#vals + 1] = ("Auction: ~%s after cut+deposit%s"):format(Money(auction), stack)
+      else
+        vals[#vals + 1] = "Auction: ~" .. Money(auction)
+      end
+    end
     if row then vals[#vals + 1] = de and ("Disenchant: ~" .. Money(de)) or "Disenchant: no price data" end
     tip:AddLine(table.concat(vals, " · "), 0.4, 0.8, 1, true)
 
     local action, value = Recommend(vendor, auction, de, row and quality == 2)
+    local what = count > 1 and " the stack" or ""
     if action == "Disenchant" then
-      tip:AddLine(("Best: Disenchant (~%s expected)"):format(Money(value)), 1, 0.82, 0)
+      tip:AddLine(("Best: Disenchant%s (~%s expected)"):format(what, Money(value)), 1, 0.82, 0)
     elseif action == "Auction" then
-      tip:AddLine(("Best: Auction (~%s after cut)"):format(Money(value)), 1, 0.82, 0)
+      tip:AddLine(("Best: Auction%s (~%s after %s)"):format(what, Money(value), deposit and "cut+deposit" or "cut"), 1, 0.82, 0)
     elseif action == "Vendor" then
-      tip:AddLine(("Best: Vendor (%s)"):format(Money(value)), 1, 0.82, 0)
+      tip:AddLine(("Best: Vendor%s (%s)"):format(what, Money(value)), 1, 0.82, 0)
     end
   end
   if parts then tip:AddLine("Avg yield: " .. table.concat(parts, " · "), 0.7, 0.7, 0.7, true) end
